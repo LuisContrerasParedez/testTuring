@@ -1,0 +1,101 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Participante - Test de Turing</title>
+  <style>
+    body { font-family: sans-serif; max-width: 900px; margin: 20px auto; }
+    .row { display: flex; gap: 10px; }
+    #log { border: 1px solid #ccc; padding: 10px; height: 380px; overflow: auto; white-space: pre-wrap; }
+    button { padding: 8px 12px; }
+    input, select { padding: 6px; }
+    .card { border: 1px solid #ddd; padding: 10px; border-radius: 8px; }
+  </style>
+</head>
+<body>
+  <h1>Participante (Humano)</h1>
+
+  <div class="card">
+    <div class="row">
+      <div style="flex:2">
+        <label>Session ID</label><br/>
+        <input id="sessionId" placeholder="Cópialo del juez" />
+      </div>
+      <div style="flex:1">
+        <label>Lado</label><br/>
+        <select id="side">
+          <option value="A">A</option>
+          <option value="B">B</option>
+        </select>
+      </div>
+      <div style="flex:1; display:flex; align-items:flex-end;">
+        <button id="connect">Conectar</button>
+      </div>
+    </div>
+    <div id="status" style="margin-top:8px">No conectado</div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <div><b>Mensajes</b></div>
+    <div id="log"></div>
+  </div>
+
+  <div class="card" style="margin-top:12px">
+    <label>Tu respuesta</label><br/>
+    <input id="text" style="width:100%" placeholder="Responde al juez..." />
+    <div style="margin-top:8px">
+      <button id="send">Enviar</button>
+    </div>
+  </div>
+
+<script>
+  let ws;
+
+  function log(line) {
+    const el = document.getElementById("log");
+    el.textContent += line + "\n";
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function setStatus(text) {
+    document.getElementById("status").textContent = text;
+  }
+
+  document.getElementById("connect").onclick = () => {
+    const sessionId = document.getElementById("sessionId").value.trim();
+    const side = document.getElementById("side").value;
+
+    ws = new WebSocket(`ws://${location.host}`);
+
+    ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "join", role: "participant", sessionId, side }));
+      setStatus(`Conectado como ${side}`);
+    };
+
+    ws.onmessage = (e) => {
+      const msg = JSON.parse(e.data);
+      if (msg.type === "joined") {
+        log(`[system] Unido a sesión ${msg.sessionId} como ${msg.side}`);
+      }
+      if (msg.type === "incoming") {
+        log(`[judge] ${msg.text}`);
+      }
+      if (msg.type === "error") {
+        log(`[error] ${msg.text}`);
+      }
+    };
+
+    ws.onclose = () => setStatus("Desconectado");
+  };
+
+  document.getElementById("send").onclick = () => {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const text = document.getElementById("text").value.trim();
+    if (!text) return;
+    log(`[tú] ${text}`);
+    ws.send(JSON.stringify({ type: "reply", text }));
+    document.getElementById("text").value = "";
+  };
+</script>
+</body>
+</html>
