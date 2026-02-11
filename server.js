@@ -13,17 +13,14 @@ const wss = new WebSocketServer({ server });
 
 const sessions = new Map();
 
-/** Genera un id corto de sesión */
 function newSessionId() {
-  return crypto.randomBytes(3).toString("hex"); // 6 chars
+  return crypto.randomBytes(3).toString("hex"); 
 }
 
-/** Enviar JSON seguro */
 function send(ws, obj) {
   if (ws && ws.readyState === ws.OPEN) ws.send(JSON.stringify(obj));
 }
 
-/** Bot muy simple: reglas + estado */
 function createBot() {
   const state = {
     name: null,
@@ -35,19 +32,16 @@ function createBot() {
     const t = (text || "").trim();
     state.lastUserMessage = t;
 
-    // Detección básica de nombre
     const mName = t.match(/me llamo\s+([a-záéíóúñ]+)|soy\s+([a-záéíóúñ]+)/i);
     if (mName) {
       state.name = (mName[1] || mName[2] || "").toString();
     }
 
-    // Detección de tema
     if (/música|canción|banda|artista/i.test(t)) state.topic = "música";
     if (/película|serie|anime/i.test(t)) state.topic = "cine/series";
     if (/fútbol|deporte|basket|tenis/i.test(t)) state.topic = "deportes";
     if (/programación|código|javascript|python/i.test(t)) state.topic = "programación";
 
-    // Reglas
     if (/hola|buenas|hey/i.test(t)) {
       return randomPick([
         "¡Buenas! ¿Cómo va tu día?",
@@ -166,13 +160,7 @@ function addTranscript(sess, from, to, text) {
   });
 }
 
-/**
- * Mensajes esperados:
- * { type: "join", role: "judge"|"participant", side?: "A"|"B", sessionId }
- * { type: "msg", side: "A"|"B", text }   (solo juez envía a A o B)
- * { type: "reply", text }               (participante humano responde)
- * { type: "verdict", guessBot: "A"|"B" }
- */
+
 wss.on("connection", (ws) => {
   ws.on("message", async (raw) => {
     let msg;
@@ -190,12 +178,10 @@ wss.on("connection", (ws) => {
       ws._role = msg.role;
 
       if (msg.role === "judge") {
-        // Solo 1 juez por sesión
         sess.judge = ws;
         send(ws, { type: "joined", sessionId, role: "judge", botSide: sess.botSide });
-        send(ws, { type: "info", text: `Sesión ${sessionId} creada. Bot es ${sess.botSide} (solo tú lo sabes para pruebas; en examen real quítalo).` });
+        send(ws, { type: "info", text: `Sesión ${sessionId} creada. Bot es ${sess.botSide} (con fines de ejemplo).` });
 
-        // Notifica si ya hay participantes conectados
         send(ws, { type: "status", A: !!sess.participantA, B: !!sess.participantB });
         return;
       }
@@ -220,7 +206,6 @@ wss.on("connection", (ws) => {
       }
     }
 
-    // Juez envía mensaje a A o B
     if (msg.type === "msg" && ws._role === "judge") {
       const sess = sessions.get(ws._sessionId);
       if (!sess) return;
@@ -230,11 +215,9 @@ wss.on("connection", (ws) => {
 
       addTranscript(sess, "judge", side, text);
 
-      // Enviar al humano si ese lado es humano
       const isBot = side === sess.botSide;
 
       if (isBot) {
-        // Simula delay humano
         const delayMs = 800 + Math.floor(Math.random() * 1200);
         setTimeout(() => {
           const botText = sess.bot.respond(text);
@@ -253,7 +236,6 @@ wss.on("connection", (ws) => {
       return;
     }
 
-    // Participante humano responde (al juez)
     if (msg.type === "reply" && ws._role === "participant") {
       const sess = sessions.get(ws._sessionId);
       if (!sess || !sess.judge) return;
@@ -267,7 +249,6 @@ wss.on("connection", (ws) => {
       return;
     }
 
-    // Veredicto del juez
     if (msg.type === "verdict" && ws._role === "judge") {
       const sess = sessions.get(ws._sessionId);
       if (!sess) return;
@@ -280,11 +261,11 @@ wss.on("connection", (ws) => {
         correct: guessBot === sess.botSide
       };
 
+      send(ws, { type: "verdict_result", verdict: sess.verdict });
     }
   });
 
   ws.on("close", () => {
-    // No hacemos cleanup agresivo para poder revisar transcript si alguien se desconecta.
   });
 });
 
